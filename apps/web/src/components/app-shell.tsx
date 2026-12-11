@@ -17,6 +17,7 @@ import {
   Settings,
   Truck,
   Users,
+  ShieldCheck,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
@@ -47,6 +48,7 @@ export const NAV: NavItem[] = [
   { href: '/reports', label: 'Reports', icon: BarChart3, permission: 'report.view' },
   { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/users', label: 'Users', icon: Users, permission: 'user.view' },
+  { href: '/security', label: 'Monitoring', icon: ShieldCheck, permission: 'security.monitor' },
   { href: '/settings', label: 'Settings', icon: Settings, permission: 'settings.manage' },
 ];
 

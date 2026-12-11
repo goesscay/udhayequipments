@@ -165,6 +165,7 @@ export const NOTIFICATION_TYPES = [
   'TICKET_CREATED',
   'TICKET_ASSIGNED',
   'TICKET_OVERDUE',
+  'SECURITY_ALERT',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -190,3 +191,59 @@ export interface Paginated<T> {
   page: number;
   pageSize: number;
 }
+
+/* ── Security & device monitoring (admin dashboard) ───────────────────────── */
+
+/** The one device a non-admin user is locked to, as shown to admins. */
+export interface BoundDevice {
+  label: string | null;
+  at: string;
+}
+
+/** One row of the admin security overview: a user and their sign-in state. */
+export interface UserSecurityRow {
+  id: string;
+  name: string;
+  displayName: string | null;
+  employeeCode: string | null;
+  role: string;
+  team: string | null;
+  isActive: boolean;
+  /** Admins are never locked to a device. */
+  deviceLocked: boolean;
+  boundDevice: BoundDevice | null;
+  lastLoginAt: string | null;
+  lastActivityAt: string | null;
+  activeSessions: number;
+  online: boolean;
+}
+
+export interface SecurityOverview {
+  users: UserSecurityRow[];
+  onlineCount: number;
+  generatedAt: string;
+}
+
+/** A live sign-in (a non-revoked, unexpired refresh session). */
+export interface ActiveSession {
+  id: string;
+  userId: string;
+  userName: string;
+  employeeCode: string | null;
+  deviceLabel: string | null;
+  ip: string | null;
+  createdAt: string;
+  current: boolean;
+}
+
+export interface ActivityEntry {
+  id: string;
+  actorId: string | null;
+  actorName: string | null;
+  entity: string;
+  entityId: string;
+  action: string;
+  ip: string | null;
+  createdAt: string;
+}
+

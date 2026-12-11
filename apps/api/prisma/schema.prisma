@@ -181,6 +181,10 @@ model User {
   roleId             String
   teamId             String?
   lastLoginAt        DateTime?
+  // Non-admins are locked to one device; admins are exempt. An admin reset clears these.
+  boundDeviceId      String?   @db.VarChar(64)
+  boundDeviceLabel   String?   @db.VarChar(255)
+  boundDeviceAt      DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   deletedAt          DateTime?
@@ -223,6 +227,7 @@ model RefreshToken {
   replacedById String?
   userAgent    String?   @db.VarChar(255)
   ip           String?   @db.VarChar(64)
+  deviceId     String?   @db.VarChar(64)
   createdAt    DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

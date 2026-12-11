@@ -11,6 +11,7 @@ import {
   Handshake,
   IndianRupee,
   Siren,
+  ShieldAlert,
   Undo2,
   UserCheck,
   Wrench,
@@ -40,6 +41,7 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   TICKET_CREATED: { icon: Wrench, tone: 'text-info bg-info/10' },
   TICKET_ASSIGNED: { icon: Wrench, tone: 'text-brand bg-brand-50' },
   TICKET_OVERDUE: { icon: AlertTriangle, tone: 'text-bad bg-bad/10' },
+  SECURITY_ALERT: { icon: ShieldAlert, tone: 'text-bad bg-bad/10' },
 };
 
 export default function NotificationsPage() {

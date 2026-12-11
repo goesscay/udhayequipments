@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { hash, verify } from '@node-rs/argon2';
@@ -7,6 +7,8 @@ import { normalizePhone, type AuthResponse } from '@udhay/shared';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.module';
 import type { RequestMeta } from '../common/types';
+import { NotificationsService } from '../notifications/notifications.service';
+import { RecipientsService } from '../notifications/recipients.service';
 import { PrismaService } from '../prisma/prisma.module';
 
 export interface IssuedSession extends AuthResponse {
@@ -14,7 +16,36 @@ export interface IssuedSession extends AuthResponse {
   refreshExpiresAt: Date;
 }
 
+/** These roles may sign in on any number of devices; everyone else is locked to one. */
+const ADMIN_ROLE_CODES = new Set(['SUPER_ADMIN', 'ADMIN']);
+
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+/** A short, human label for the device, from its browser's user-agent. */
+function deviceLabel(userAgent?: string): string | null {
+  if (!userAgent) return null;
+  const os = /Android/i.test(userAgent)
+    ? 'Android'
+    : /iPhone|iPad|iOS/i.test(userAgent)
+      ? 'iPhone / iPad'
+      : /Windows/i.test(userAgent)
+        ? 'Windows'
+        : /Mac OS X|Macintosh/i.test(userAgent)
+          ? 'Mac'
+          : /Linux/i.test(userAgent)
+            ? 'Linux'
+            : 'device';
+  const browser = /Edg\//i.test(userAgent)
+    ? 'Edge'
+    : /Chrome\//i.test(userAgent)
+      ? 'Chrome'
+      : /Firefox\//i.test(userAgent)
+        ? 'Firefox'
+        : /Safari\//i.test(userAgent)
+          ? 'Safari'
+          : 'browser';
+  return `${browser} on ${os}`;
+}
 
 // Verified against when the login is unknown, so login timing doesn't reveal which accounts exist.
 const dummyHash = hash(randomBytes(16).toString('hex'));
@@ -27,6 +58,8 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly access: AccessService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: RecipientsService,
   ) {}
 
   /** `login` is an email, an employee code (e.g. EMP005) or a mobile number. */
@@ -41,14 +74,96 @@ export class AuthService {
           ...(phone ? [{ phone }] : []),
         ],
       },
+      include: { role: { select: { code: true } } },
     });
     const valid = await verify(user?.passwordHash ?? (await dummyHash), password).catch(() => false);
     if (!user || !valid || !user.isActive) {
       throw new UnauthorizedException('Invalid login or password');
     }
+
+    await this.enforceDeviceLock(user, meta);
+
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ actorId: user.id, entity: 'user', entityId: user.id, action: 'login', ip: meta.ip });
     return this.issue(user.id, meta);
+  }
+
+  /**
+   * Non-admins may be signed in on a single device. The first device they use is remembered;
+   * a sign-in from any other device is blocked and the admins are alerted. One successful sign-in
+   * always leaves exactly one live session. Admins skip all of this.
+   */
+  private async enforceDeviceLock(
+    user: {
+      id: string;
+      name: string;
+      boundDeviceId: string | null;
+      boundDeviceLabel: string | null;
+      role: { code: string };
+    },
+    meta: RequestMeta,
+  ) {
+    if (ADMIN_ROLE_CODES.has(user.role.code)) return;
+
+    const deviceId = meta.deviceId;
+    if (!user.boundDeviceId) {
+      // First sign-in: this device becomes the one the account is locked to.
+      if (deviceId) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { boundDeviceId: deviceId, boundDeviceLabel: deviceLabel(meta.userAgent), boundDeviceAt: new Date() },
+        });
+      }
+    } else if (!deviceId || deviceId !== user.boundDeviceId) {
+      await this.audit.log({
+        actorId: user.id,
+        entity: 'user',
+        entityId: user.id,
+        action: 'login_blocked_device',
+        ip: meta.ip,
+        data: { attemptedDevice: deviceLabel(meta.userAgent), boundDevice: user.boundDeviceLabel ?? null },
+      });
+      await this.alertAdminsOfNewDevice(user, meta);
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'DEVICE_LOCKED',
+        message:
+          'This account is already signed in on another device. Ask an administrator to reset your device before signing in here.',
+      });
+    }
+
+    // One device, one live session: drop any earlier sessions before issuing the new one.
+    await this.revokeAll(user.id);
+  }
+
+  private async alertAdminsOfNewDevice(user: { id: string; name: string }, meta: RequestMeta) {
+    const admins = await this.recipients.admins();
+    if (!admins.length) return;
+    const from = deviceLabel(meta.userAgent) ?? 'an unknown device';
+    await this.notifications.notify({
+      userIds: admins,
+      type: 'SECURITY_ALERT',
+      title: `Blocked sign-in for ${user.name}`,
+      body: `A sign-in was blocked on ${from}${meta.ip ? ` (IP ${meta.ip})` : ''}. ${user.name} is locked to another device; reset it from Monitoring if this was them.`,
+    });
+  }
+
+  /** An admin frees a user to move to a new device: clears the lock and ends their sessions. */
+  async resetDevice(userId: string, actorId: string, meta: RequestMeta) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) throw new BadRequestException('User not found');
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { boundDeviceId: null, boundDeviceLabel: null, boundDeviceAt: null },
+    });
+    await this.revokeAll(userId);
+    await this.audit.log({ actorId, entity: 'user', entityId: userId, action: 'device_reset', ip: meta.ip });
+  }
+
+  /** An admin force-signs-out a user from every device. */
+  async signOutUser(userId: string, actorId: string, meta: RequestMeta) {
+    await this.revokeAll(userId);
+    await this.audit.log({ actorId, entity: 'user', entityId: userId, action: 'force_signout', ip: meta.ip });
   }
 
   /** Rotates the refresh token. Re-use of an already rotated token revokes every session of that user. */
@@ -125,6 +240,7 @@ export class AuthService {
         expiresAt: refreshExpiresAt,
         ip: meta.ip,
         userAgent: meta.userAgent,
+        deviceId: meta.deviceId,
       },
     });
 

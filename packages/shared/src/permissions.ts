@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   'role.manage': 'Edit roles and permissions',
   'settings.manage': 'Edit system settings (SLAs etc.)',
   'audit.view': 'View the audit log',
+  'security.monitor': 'Monitor sign-ins, devices and user activity',
   'payment.manage': 'Add payment milestones and record receipts',
   'production.manage': 'Manage production job cards and quality checks',
   'dispatch.manage': 'Plan dispatch trips and record deliveries',

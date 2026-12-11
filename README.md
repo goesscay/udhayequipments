@@ -83,6 +83,10 @@ Sign in with the seed credentials from `apps/api/.env` (`SEED_SUPERADMIN_EMAIL` 
 - Default roles: Super Admin, Admin, Operations, Accounts, Purchase, Sales, CAD, Project and Service. Super Admin can edit roles via `PUT /api/roles/:id/permissions`.
 - Prices and commercial documents (quotation, BOQ) are hidden from roles without `price.view`.
 
+### Single-device sign-in & monitoring
+- Everyone except Admin and Super Admin is locked to one device. The first device they sign in on is remembered (the browser sends a stable `x-device-id`); a sign-in from any other device is **blocked** and every Admin / Super Admin gets a `SECURITY_ALERT` notification. Admin and Super Admin may sign in on any number of devices. One successful sign-in always leaves exactly one live session (older sessions are revoked).
+- **Monitoring** (nav item, `security.monitor` permission — Admin and Super Admin by default): who is online, each person's locked device and last activity, live sessions, and a recent-activity feed from the audit log. `user.manage` holders can **Reset device** (frees someone to move to a new phone: clears the lock and signs them out) and **Sign out** a user from every device. Endpoints live under `/api/security/*`; the reset/sign-out actions are recorded in the audit log (`device_reset`, `force_signout`, `login_blocked_device`).
+
 ### Operations (Phase 2)
 Each project gets tabs that appear as it reaches the relevant stage.
 

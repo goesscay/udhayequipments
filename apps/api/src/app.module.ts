@@ -23,6 +23,7 @@ import { ProductionModule } from './production/production.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ReportsModule } from './reports/reports.module';
 import { RolesModule } from './roles/roles.module';
+import { SecurityModule } from './security/security.module';
 import { ServiceModule } from './service/service.module';
 import { SettingsModule } from './settings/settings.module';
 import { SlaModule } from './sla/sla.module';
@@ -58,6 +59,7 @@ class HealthController {
     AuthModule,
     UsersModule,
     RolesModule,
+    SecurityModule,
     CustomersModule,
     ProjectsModule,
     DocumentsModule,

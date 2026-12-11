@@ -23,5 +23,10 @@ export const CurrentUser = createParamDecorator(
 
 export const ReqMeta = createParamDecorator((_: unknown, ctx: ExecutionContext): RequestMeta => {
   const req = ctx.switchToHttp().getRequest<Request>();
-  return { ip: req.ip, userAgent: req.headers['user-agent']?.slice(0, 255) };
+  const device = req.headers['x-device-id'];
+  return {
+    ip: req.ip,
+    userAgent: req.headers['user-agent']?.slice(0, 255),
+    deviceId: (Array.isArray(device) ? device[0] : device)?.slice(0, 64) || undefined,
+  };
 });

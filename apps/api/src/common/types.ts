@@ -19,6 +19,8 @@ export interface AuthUser {
 export interface RequestMeta {
   ip?: string;
   userAgent?: string;
+  /** Stable per-device id the web client stores and sends as `x-device-id`. */
+  deviceId?: string;
 }
 
 /** Either the root client or an interactive-transaction client. */
