@@ -166,6 +166,49 @@ export class AuthService {
     await this.audit.log({ actorId, entity: 'user', entityId: userId, action: 'force_signout', ip: meta.ip });
   }
 
+  /**
+   * Locks existing non-admins to a device without forcing a fresh sign-in: the device they are
+   * actively using binds on its next token refresh, and any other device the account is still
+   * signed in on is signed out the next time it refreshes. Admins, and clients that send no
+   * device id, are left alone.
+   */
+  private async enforceDeviceOnRefresh(tokenId: string, userId: string, meta: RequestMeta) {
+    const deviceId = meta.deviceId;
+    if (!deviceId) return;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { boundDeviceId: true, role: { select: { code: true } } },
+    });
+    if (!user || ADMIN_ROLE_CODES.has(user.role.code)) return;
+
+    if (!user.boundDeviceId) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { boundDeviceId: deviceId, boundDeviceLabel: deviceLabel(meta.userAgent), boundDeviceAt: new Date() },
+      });
+      return;
+    }
+    if (deviceId === user.boundDeviceId) return;
+
+    // A device other than the one this account is locked to: end its session.
+    await this.prisma.refreshToken.updateMany({
+      where: { id: tokenId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await this.audit.log({
+      actorId: userId,
+      entity: 'user',
+      entityId: userId,
+      action: 'session_ended_other_device',
+      ip: meta.ip,
+    });
+    throw new UnauthorizedException({
+      statusCode: 401,
+      code: 'DEVICE_LOCKED',
+      message: 'Signed out: this account is locked to another device.',
+    });
+  }
+
   /** Rotates the refresh token. Re-use of an already rotated token revokes every session of that user. */
   async refresh(raw: string | undefined, meta: RequestMeta): Promise<IssuedSession> {
     const [id, secret] = (raw ?? '').split('.');
@@ -183,6 +226,8 @@ export class AuthService {
       throw new UnauthorizedException();
     }
     if (token.expiresAt < new Date()) throw new UnauthorizedException('Session expired');
+
+    await this.enforceDeviceOnRefresh(token.id, token.userId, meta);
 
     const session = await this.issue(token.userId, meta);
     const newId = session.refreshToken.split('.')[0];

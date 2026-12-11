@@ -19,6 +19,7 @@ const ACTION_LABELS: Record<string, string> = {
   login_blocked_device: 'Blocked sign-in from a new device',
   device_reset: 'Device lock reset',
   force_signout: 'Signed out by an admin',
+  session_ended_other_device: 'Signed out on another device (device lock)',
   password_changed: 'Changed password',
   refresh_token_reuse: 'Session reuse detected',
 };
@@ -172,7 +173,9 @@ export default function SecurityPage() {
               <span
                 className={cn(
                   'mt-1.5 size-2 shrink-0 rounded-none',
-                  e.action === 'login_blocked_device' || e.action === 'refresh_token_reuse'
+                  e.action === 'login_blocked_device' ||
+                    e.action === 'refresh_token_reuse' ||
+                    e.action === 'session_ended_other_device'
                     ? 'bg-bad'
                     : e.action === 'login'
                       ? 'bg-ok'
