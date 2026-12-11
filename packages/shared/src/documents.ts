@@ -43,6 +43,16 @@ export const DOCUMENT_LABELS: Record<DocumentType, string> = {
 export const ALLOWED_UPLOAD_EXTENSIONS = [
   '.pdf', '.jpg', '.jpeg', '.png', '.webp', '.heic',
   '.dwg', '.dxf', '.xlsx', '.xls', '.docx', '.doc', '.zip',
+  '.mp4',
 ] as const;
 
+/** Videos are allowed a bigger file than documents and photos. */
+export const VIDEO_UPLOAD_EXTENSIONS = ['.mp4'] as const;
+
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+/** The size limit for a file with this extension (lower-case, with the dot). */
+export function maxUploadBytesFor(ext: string): number {
+  return (VIDEO_UPLOAD_EXTENSIONS as readonly string[]).includes(ext) ? MAX_VIDEO_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+}

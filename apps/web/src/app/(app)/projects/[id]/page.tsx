@@ -32,7 +32,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useWorkflow } from '@/lib/workflow';
-import { uploadDocument } from '@/lib/upload';
+import { UPLOAD_ACCEPT, uploadDocument } from '@/lib/upload';
 import { cn, formatDate, formatINR, humanize, timeAgo } from '@/lib/utils';
 
 type Tab = 'timeline' | 'documents' | 'comments' | 'payments' | 'production' | 'dispatch' | 'site' | 'service';
@@ -570,7 +570,7 @@ function Documents({ p, onChange, openStageCycle }: { p: ProjectDetail; onChange
             ref={fileRef}
             type="file"
             className="hidden"
-            accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.dwg,.dxf,.xlsx,.xls,.docx,.doc,.zip"
+            accept={UPLOAD_ACCEPT}
             onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])}
           />
           <Button variant="secondary" loading={upload.isPending} onClick={() => fileRef.current?.click()}>

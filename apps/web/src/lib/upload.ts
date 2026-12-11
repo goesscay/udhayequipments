@@ -1,5 +1,8 @@
-import type { DocumentType } from '@udhay/shared';
+import { ALLOWED_UPLOAD_EXTENSIONS, maxUploadBytesFor, type DocumentType } from '@udhay/shared';
 import { api } from './api';
+
+/** For a file input's accept attribute: every type the server allows. */
+export const UPLOAD_ACCEPT = ALLOWED_UPLOAD_EXTENSIONS.join(',');
 
 const MAX_EDGE = 1600;
 const QUALITY = 0.8;
@@ -39,6 +42,12 @@ export interface UploadedDocument {
 }
 
 export async function uploadDocument(projectId: string, type: DocumentType, file: File): Promise<UploadedDocument> {
+  // Check the size before sending, so nobody waits for a big video to upload only to be refused.
+  const dot = file.name.lastIndexOf('.');
+  const limit = maxUploadBytesFor(dot >= 0 ? file.name.slice(dot).toLowerCase() : '');
+  if (file.size > limit) {
+    throw new Error(`This file is too big. The limit is ${Math.round(limit / (1024 * 1024))} MB.`);
+  }
   const fd = new FormData();
   fd.append('type', type);
   fd.append('file', await compressImage(file));

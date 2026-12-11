@@ -17,20 +17,33 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, MulterModule } from '@nestjs/platform-express';
+import type { Project } from '@prisma/client';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   DOCUMENT_TYPES,
-  MAX_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_BYTES,
+  maxUploadBytesFor,
   type DocumentType,
 } from '@udhay/shared';
 import { IsIn } from 'class-validator';
 import type { Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, rm } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
+
+/** Incoming uploads are streamed here first, so a large video never sits whole in memory. */
+const INCOMING_DIR = '.incoming';
+
+function uploadRoot(config: ConfigService) {
+  return resolve(config.get<string>('UPLOAD_DIR', './uploads'));
+}
+
+function megabytes(bytes: number) {
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+}
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.module';
 import { CurrentUser, RequirePermissions } from '../common/decorators';
@@ -46,16 +59,28 @@ class StorageService {
   private readonly root: string;
 
   constructor(config: ConfigService) {
-    this.root = resolve(config.get<string>('UPLOAD_DIR', './uploads'));
+    this.root = uploadRoot(config);
   }
 
-  async save(buffer: Buffer, ext: string): Promise<string> {
+  /** Moves an uploaded temp file into permanent storage and returns its key. */
+  async save(tempPath: string, ext: string): Promise<string> {
     const now = new Date();
     const dir = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
     const key = `${dir}/${randomUUID()}${ext}`;
+    const target = join(this.root, key);
     await mkdir(join(this.root, dir), { recursive: true });
-    await writeFile(join(this.root, key), buffer);
+    try {
+      await rename(tempPath, target);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+      await copyFile(tempPath, target);
+      await rm(tempPath, { force: true });
+    }
     return key;
+  }
+
+  async discard(tempPath?: string) {
+    if (tempPath) await rm(tempPath, { force: true }).catch(() => undefined);
   }
 
   open(key: string) {
@@ -82,20 +107,32 @@ class DocumentsService {
 
   async upload(user: AuthUser, projectId: string, type: DocumentType, file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Choose a file to upload');
-    const ext = extname(file.originalname).toLowerCase();
-    if (!(ALLOWED_UPLOAD_EXTENSIONS as readonly string[]).includes(ext)) {
-      throw new BadRequestException(`File type ${ext || '(none)'} is not allowed`);
-    }
-    if (COMMERCIAL.includes(type) && !this.access.canSeePrices(user)) {
-      throw new ForbiddenException('You cannot upload commercial documents');
-    }
+    let storageKey: string;
+    let project: Project;
+    try {
+      const ext = extname(file.originalname).toLowerCase();
+      if (!(ALLOWED_UPLOAD_EXTENSIONS as readonly string[]).includes(ext)) {
+        throw new BadRequestException(`File type ${ext || '(none)'} is not allowed`);
+      }
+      const limit = maxUploadBytesFor(ext);
+      if (file.size > limit) {
+        throw new BadRequestException(`${ext} files can be at most ${megabytes(limit)}`);
+      }
+      if (COMMERCIAL.includes(type) && !this.access.canSeePrices(user)) {
+        throw new ForbiddenException('You cannot upload commercial documents');
+      }
 
-    const project = await this.prisma.project.findFirst({
-      where: { AND: [this.access.projectWhere(user, 'document.upload'), { id: projectId }] },
-    });
-    if (!project) throw new NotFoundException('Project not found');
+      const found = await this.prisma.project.findFirst({
+        where: { AND: [this.access.projectWhere(user, 'document.upload'), { id: projectId }] },
+      });
+      if (!found) throw new NotFoundException('Project not found');
+      project = found;
 
-    const storageKey = await this.storage.save(file.buffer, ext);
+      storageKey = await this.storage.save(file.path, ext);
+    } catch (e) {
+      await this.storage.discard(file.path);
+      throw e;
+    }
     const doc = await this.prisma.$transaction(async (tx) => {
       const version = (await tx.document.count({ where: { projectId, type } })) + 1;
       return tx.document.create({
@@ -149,7 +186,8 @@ class DocumentsController {
   @Post('projects/:id/documents')
   @RequirePermissions('document.upload')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  // The hard cap is the video limit; the per-type limit is checked in the service.
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_VIDEO_UPLOAD_BYTES, files: 1 } }))
   upload(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -182,5 +220,14 @@ class DocumentsController {
   }
 }
 
-@Module({ controllers: [DocumentsController], providers: [DocumentsService, StorageService] })
+@Module({
+  imports: [
+    MulterModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({ dest: join(uploadRoot(config), INCOMING_DIR) }),
+    }),
+  ],
+  controllers: [DocumentsController],
+  providers: [DocumentsService, StorageService],
+})
 export class DocumentsModule {}
