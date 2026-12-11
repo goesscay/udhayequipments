@@ -13,3 +13,6 @@ apps/api/uploads
 
 # Local-only files (e.g. staff temporary passwords). Never commit.
 private/
+
+# MCP server config may contain credentials. Never commit.
+.mcp.json
