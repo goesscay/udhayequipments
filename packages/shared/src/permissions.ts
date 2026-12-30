@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   'service.view': 'View service tickets',
   'service.manage': 'Create, assign and resolve service tickets',
   'report.view': 'View reports and export data',
+  'todo.view_all': "See everyone's daily To Do lists",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -65,7 +66,7 @@ export const DEFAULT_ROLES: Record<
     name: 'Admin',
     description: 'Operations admin. Sees every project, prepares quotations & BOQs, manages users.',
     permissions: all(
-      PERMISSION_KEYS.filter((k) => !['role.manage', 'settings.manage', 'cad.approve'].includes(k)),
+      PERMISSION_KEYS.filter((k) => !['role.manage', 'settings.manage', 'cad.approve', 'todo.view_all'].includes(k)),
     ),
   },
   OPERATIONS: {

@@ -87,6 +87,10 @@ Sign in with the seed credentials from `apps/api/.env` (`SEED_SUPERADMIN_EMAIL` 
 - Everyone except Admin and Super Admin is locked to one device. The first device they use is remembered (the browser sends a stable `x-device-id`) — on sign-in, or, for staff already signed in when the lock was introduced, on their next token refresh. A sign-in from any other device is **blocked** and every Admin / Super Admin gets a `SECURITY_ALERT` notification; a second device that was already signed in is signed out on its next refresh (`session_ended_other_device`). Admin and Super Admin may sign in on any number of devices. One successful sign-in always leaves exactly one live session (older sessions are revoked).
 - **Monitoring** (nav item, `security.monitor` permission — Admin and Super Admin by default): who is online, each person's locked device and last activity, live sessions, and a recent-activity feed from the audit log. `user.manage` holders can **Reset device** (frees someone to move to a new phone: clears the lock and signs them out) and **Sign out** a user from every device. Endpoints live under `/api/security/*`; the reset/sign-out actions are recorded in the audit log (`device_reset`, `force_signout`, `login_blocked_device`).
 
+### Daily To Do lists
+- **To Do** (nav item next to My Queue, everyone): each person writes the work they plan for a day, ticks items off, and can move between days. A person can only add, edit, tick or delete their own items.
+- The **Everyone** view (`todo.view_all` permission — Super Admin only by default, not Admin) shows every active person's list for the chosen day, with done counts, and names the people who haven't written one. Endpoints: `GET/POST /api/todos`, `PATCH/DELETE /api/todos/:id`, `GET /api/todos/everyone?date=YYYY-MM-DD`.
+
 ### Operations (Phase 2)
 Each project gets tabs that appear as it reaches the relevant stage.
 

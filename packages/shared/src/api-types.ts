@@ -247,3 +247,22 @@ export interface ActivityEntry {
   createdAt: string;
 }
 
+
+// ─── Daily To Do lists ───────────────────────────────────────────
+
+export interface TodoItemDto {
+  id: string;
+  /** The planned day, YYYY-MM-DD. */
+  date: string;
+  title: string;
+  done: boolean;
+  doneAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One person's list for a day, as the Super Admin sees it. */
+export interface TodoPersonDay {
+  user: { id: string; name: string; displayName: string | null; role: string; team: string | null };
+  items: TodoItemDto[];
+}

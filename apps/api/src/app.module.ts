@@ -27,6 +27,7 @@ import { SecurityModule } from './security/security.module';
 import { ServiceModule } from './service/service.module';
 import { SettingsModule } from './settings/settings.module';
 import { SlaModule } from './sla/sla.module';
+import { TodosModule } from './todos/todos.module';
 import { UsersModule } from './users/users.module';
 
 @Controller('health')
@@ -60,6 +61,7 @@ class HealthController {
     UsersModule,
     RolesModule,
     SecurityModule,
+    TodosModule,
     CustomersModule,
     ProjectsModule,
     DocumentsModule,

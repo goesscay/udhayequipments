@@ -7,6 +7,7 @@ import {
   FolderKanban,
   Inbox,
   KeyRound,
+  ListTodo,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ interface NavItem {
 export const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
   { href: '/queue', label: 'My Queue', icon: Inbox },
+  { href: '/todo', label: 'To Do', icon: ListTodo },
   { href: '/projects', label: 'Projects', icon: FolderKanban, permission: 'project.view' },
   { href: '/customers', label: 'Customers', icon: Building2, permission: 'customer.view' },
   { href: '/dispatch', label: 'Dispatch', icon: Truck, permission: 'dispatch.manage', team: 'DISPATCH' },
