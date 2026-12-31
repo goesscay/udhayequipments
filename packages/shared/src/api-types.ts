@@ -166,6 +166,8 @@ export const NOTIFICATION_TYPES = [
   'TICKET_ASSIGNED',
   'TICKET_OVERDUE',
   'SECURITY_ALERT',
+  'TASK_ASSIGNED',
+  'TASK_DONE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -265,4 +267,27 @@ export interface TodoItemDto {
 export interface TodoPersonDay {
   user: { id: string; name: string; displayName: string | null; role: string; team: string | null };
   items: TodoItemDto[];
+  /** Tasks given to them that are still open. */
+  assigned: AssignedTaskDto[];
+}
+
+// ─── Tasks admins assign to people ───────────────────────────────
+
+export interface AssignedTaskDto {
+  id: string;
+  title: string;
+  notes: string | null;
+  /** YYYY-MM-DD, if a due date was set. */
+  dueDate: string | null;
+  doneAt: string | null;
+  createdAt: string;
+  project: { id: string; code: string; title: string } | null;
+  assignee: UserRef;
+  assignedBy: UserRef;
+}
+
+export interface MyAssignedTasks {
+  open: AssignedTaskDto[];
+  /** Finished in the last 7 days. */
+  recentlyDone: AssignedTaskDto[];
 }

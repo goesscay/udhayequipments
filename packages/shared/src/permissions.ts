@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   'service.manage': 'Create, assign and resolve service tickets',
   'report.view': 'View reports and export data',
   'todo.view_all': "See everyone's daily To Do lists",
+  'task.assign': 'Create and assign tasks to people',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

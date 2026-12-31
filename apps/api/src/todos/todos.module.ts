@@ -20,6 +20,7 @@ import { IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength } from '
 import { CurrentUser, RequirePermissions } from '../common/decorators';
 import type { AuthUser } from '../common/types';
 import { PrismaService } from '../prisma/prisma.module';
+import { TASK_INCLUDE, TASK_ORDER, toTaskDto } from '../tasks/task-dto';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_ITEMS_PER_DAY = 50;
@@ -113,11 +114,13 @@ export class TodosService {
         role: { select: { name: true } },
         team: { select: { name: true } },
         todoItems: { where: { date: day }, orderBy: ORDER },
+        tasksAssigned: { where: { doneAt: null }, include: TASK_INCLUDE, orderBy: TASK_ORDER },
       },
     });
     return users.map((u) => ({
       user: { id: u.id, name: u.name, displayName: u.displayName, role: u.role.name, team: u.team?.name ?? null },
       items: u.todoItems.map(toDto),
+      assigned: u.tasksAssigned.map(toTaskDto),
     }));
   }
 }

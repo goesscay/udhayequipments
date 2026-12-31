@@ -8,6 +8,8 @@ import {
   ArrowRightLeft,
   AtSign,
   CheckCircle2,
+  ClipboardCheck,
+  ClipboardList,
   Handshake,
   IndianRupee,
   Siren,
@@ -42,6 +44,8 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   TICKET_ASSIGNED: { icon: Wrench, tone: 'text-brand bg-brand-50' },
   TICKET_OVERDUE: { icon: AlertTriangle, tone: 'text-bad bg-bad/10' },
   SECURITY_ALERT: { icon: ShieldAlert, tone: 'text-bad bg-bad/10' },
+  TASK_ASSIGNED: { icon: ClipboardList, tone: 'text-brand-600 bg-brand-50' },
+  TASK_DONE: { icon: ClipboardCheck, tone: 'text-ok bg-ok/10' },
 };
 
 export default function NotificationsPage() {
@@ -65,7 +69,9 @@ export default function NotificationsPage() {
 
   const open = (n: NotificationItem) => {
     if (!n.readAt) markRead.mutate(n.id);
-    if (n.projectId) router.push(`/projects/${n.projectId}`);
+    // A new task is worked on from To Do; the assignee may not be able to open the project.
+    if (n.type === 'TASK_ASSIGNED') router.push('/todo');
+    else if (n.projectId) router.push(`/projects/${n.projectId}`);
   };
 
   return (

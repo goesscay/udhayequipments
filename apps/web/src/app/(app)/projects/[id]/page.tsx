@@ -22,6 +22,7 @@ import { PaymentsTab } from '@/components/project/payments-tab';
 import { ProductionTab } from '@/components/project/production-tab';
 import { ServiceTab } from '@/components/project/service-tab';
 import { SiteTab } from '@/components/project/site-tab';
+import { TasksTab } from '@/components/project/tasks-tab';
 import { ProjectEditForm } from '@/components/project-edit-form';
 import { DemoBadge, DueBadge, PriorityBadge, StageBadge, StageName, StatusBadge } from '@/components/status';
 import { StageStepper } from '@/components/stage-stepper';
@@ -35,12 +36,13 @@ import { useWorkflow } from '@/lib/workflow';
 import { UPLOAD_ACCEPT, uploadDocument } from '@/lib/upload';
 import { cn, formatDate, formatINR, humanize, timeAgo } from '@/lib/utils';
 
-type Tab = 'timeline' | 'documents' | 'comments' | 'payments' | 'production' | 'dispatch' | 'site' | 'service';
+type Tab = 'timeline' | 'documents' | 'comments' | 'tasks' | 'payments' | 'production' | 'dispatch' | 'site' | 'service';
 
 const TAB_LABELS: Record<Tab, string> = {
   timeline: 'Timeline',
   documents: 'Documents',
   comments: 'Comments',
+  tasks: 'Tasks',
   payments: 'Payments',
   production: 'Production',
   dispatch: 'Dispatch',
@@ -53,7 +55,7 @@ const TAB_LABELS: Record<Tab, string> = {
 function tabsFor(p: ProjectDetail, canSeePrices: boolean, wf: ResolvedWorkflow): Tab[] {
   const at = wf.index(p.currentStage);
   const closed = p.status === 'COMPLETED';
-  const tabs: Tab[] = ['timeline', 'documents', 'comments'];
+  const tabs: Tab[] = ['timeline', 'documents', 'comments', 'tasks'];
   if (canSeePrices) tabs.push('payments');
   if (at >= wf.index('CAD_DRAWING') || closed) tabs.push('production');
   if (at >= wf.index('PRODUCTION') || closed) tabs.push('dispatch');
@@ -249,6 +251,7 @@ export default function ProjectPage() {
             {tab === 'timeline' && <Timeline p={p} />}
             {tab === 'documents' && <Documents p={p} onChange={refresh} openStageCycle={open?.cycle ?? 1} />}
             {tab === 'comments' && <Comments p={p} onChange={refresh} />}
+            {tab === 'tasks' && <TasksTab project={{ id: p.id, code: p.code, title: p.title }} />}
             {tab === 'payments' && <PaymentsTab projectId={p.id} projectValue={p.estimatedValue} />}
             {tab === 'production' && <ProductionTab projectId={p.id} active={active} />}
             {tab === 'dispatch' && <DispatchTab projectId={p.id} active={active} />}

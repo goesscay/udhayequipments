@@ -11,6 +11,8 @@ export interface NotifyInput {
   title: string;
   body?: string | null;
   projectId?: string | null;
+  /** Where tapping the phone notification goes; defaults to the project or the notifications page. */
+  url?: string;
 }
 
 @Injectable()
@@ -36,7 +38,7 @@ export class NotificationsService {
     void this.push.send(ids, {
       title: input.title.slice(0, 200),
       body: input.body,
-      url: input.projectId ? `/projects/${input.projectId}` : '/notifications',
+      url: input.url ?? (input.projectId ? `/projects/${input.projectId}` : '/notifications'),
       tag: input.projectId ?? input.type,
     });
     return ids.length;

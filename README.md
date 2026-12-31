@@ -91,6 +91,15 @@ Sign in with the seed credentials from `apps/api/.env` (`SEED_SUPERADMIN_EMAIL` 
 - **To Do** (nav item next to My Queue, everyone): each person writes the work they plan for a day, ticks items off, and can move between days. A person can only add, edit, tick or delete their own items.
 - The **Everyone** view (`todo.view_all` permission — Super Admin only by default, not Admin) shows every active person's list for the chosen day, with done counts, and names the people who haven't written one. Endpoints: `GET/POST /api/todos`, `PATCH/DELETE /api/todos/:id`, `GET /api/todos/everyone?date=YYYY-MM-DD`.
 
+### Assigned tasks
+
+People with **Create and assign tasks to people** (`task.assign`, Admin and Super Admin by default) can give
+anyone a task, optionally on a project and with a due date: from a project's **Tasks** tab, the **Assign task**
+button on To Do, or the person icon on each card in To Do's Everyone view. The task shows in the person's To Do
+under "Assigned to you" until they tick it off. They get a notification (and a phone notification) when it is
+assigned, and whoever assigned it is notified when it is done. Only the assignee can tick a task off; holders of
+`task.assign` can edit, reassign or remove it.
+
 ### Operations (Phase 2)
 Each project gets tabs that appear as it reaches the relevant stage.
 

@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { TodoItemDto, TodoPersonDay } from '@udhay/shared';
-import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
+import type { MyAssignedTasks, TodoItemDto, TodoPersonDay } from '@udhay/shared';
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/app-shell';
+import { AssignTaskSheet, TaskRow } from '@/components/tasks/tasks';
 import { Button } from '@/components/ui/button';
 import { Badge, Card, EmptyState, Skeleton } from '@/components/ui/card';
 import { Input } from '@/components/ui/form';
@@ -39,13 +40,22 @@ export default function TodoPage() {
   const [day, setDay] = useState(localDay);
   const [view, setView] = useState<'mine' | 'everyone'>('mine');
   const showing = canSeeAll ? view : 'mine';
+  const [assigning, setAssigning] = useState(false);
 
   return (
     <>
       <PageHeader
         title="To Do"
         subtitle={showing === 'mine' ? 'Write down what you are working on each day' : "Everyone's plan for the day"}
+        action={
+          can('task.assign') && (
+            <Button variant="secondary" onClick={() => setAssigning(true)}>
+              <UserPlus /> Assign task
+            </Button>
+          )
+        }
       />
+      <AssignTaskSheet open={assigning} onClose={() => setAssigning(false)} />
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         {canSeeAll ? (
@@ -69,7 +79,14 @@ export default function TodoPage() {
         <DayPicker day={day} onChange={setDay} />
       </div>
 
-      {showing === 'mine' ? <MyList day={day} /> : <Everyone day={day} />}
+      {showing === 'mine' ? (
+        <div className="space-y-4">
+          <AssignedToMe />
+          <MyList day={day} />
+        </div>
+      ) : (
+        <Everyone day={day} />
+      )}
     </>
   );
 }
@@ -102,6 +119,48 @@ function DayPicker({ day, onChange }: { day: string; onChange: (d: string) => vo
         </Button>
       )}
     </div>
+  );
+}
+
+/** Tasks an admin gave this person. Open ones stay here, whatever day is picked, until done. */
+function AssignedToMe() {
+  const { data } = useQuery({
+    queryKey: ['tasks', 'mine'],
+    queryFn: () => api<MyAssignedTasks>('/tasks/mine'),
+    refetchInterval: 60_000,
+  });
+  const [showDone, setShowDone] = useState(false);
+  if (!data || (!data.open.length && !data.recentlyDone.length)) return null;
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between border-b px-4 py-2.5">
+        <h2 className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+          Assigned to you <span className="tabular">({data.open.length})</span>
+        </h2>
+        {!!data.recentlyDone.length && (
+          <button onClick={() => setShowDone((v) => !v)} className="text-[12px] font-medium text-brand-600 hover:underline">
+            {showDone ? 'Hide done' : `Show done (${data.recentlyDone.length})`}
+          </button>
+        )}
+      </div>
+      {data.open.length ? (
+        <ul className="divide-y">
+          {data.open.map((t) => (
+            <TaskRow key={t.id} task={t} />
+          ))}
+        </ul>
+      ) : (
+        <p className="px-4 py-3 text-[13px] text-muted">All assigned tasks are done.</p>
+      )}
+      {showDone && (
+        <ul className="divide-y border-t bg-surface/50">
+          {data.recentlyDone.map((t) => (
+            <TaskRow key={t.id} task={t} />
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -250,6 +309,8 @@ function TodoRow({ item, onChange }: { item: TodoItemDto; onChange: () => void }
 }
 
 function Everyone({ day }: { day: string }) {
+  const { can } = useAuth();
+  const [assignTo, setAssignTo] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['todos', 'everyone', day],
     queryFn: () => api<TodoPersonDay[]>(`/todos/everyone?date=${day}`),
@@ -267,13 +328,13 @@ function Everyone({ day }: { day: string }) {
   }
 
   const people = data ?? [];
-  const withList = people.filter((p) => p.items.length);
-  const without = people.filter((p) => !p.items.length);
+  const withList = people.filter((p) => p.items.length || p.assigned.length);
+  const without = people.filter((p) => !p.items.length && !p.assigned.length);
 
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-muted">
-        <span className="font-medium text-ink">{withList.length}</span> of {people.length} people have written a list for{' '}
+        <span className="font-medium text-ink">{withList.length}</span> of {people.length} people have a list or open tasks for{' '}
         {day === localDay() ? 'today' : dayLabel(day)}.
       </p>
 
@@ -295,10 +356,36 @@ function Everyone({ day }: { day: string }) {
                       {p.user.team ? ` · ${p.user.team}` : ''}
                     </p>
                   </div>
-                  <Badge tone={done === p.items.length ? 'green' : 'neutral'}>
-                    {done}/{p.items.length} done
-                  </Badge>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!!p.items.length && (
+                      <Badge tone={done === p.items.length ? 'green' : 'neutral'}>
+                        {done}/{p.items.length} done
+                      </Badge>
+                    )}
+                    {can('task.assign') && (
+                      <button
+                        onClick={() => setAssignTo(p.user.id)}
+                        className="rounded-md p-1 text-muted hover:bg-surface hover:text-ink"
+                        aria-label={`Assign a task to ${p.user.displayName || p.user.name}`}
+                      >
+                        <UserPlus className="size-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {!!p.assigned.length && (
+                  <div className="border-b px-4 py-3">
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                      Assigned, open ({p.assigned.length})
+                    </p>
+                    <ul className="space-y-2">
+                      {p.assigned.map((t) => (
+                        <TaskRow key={t.id} task={t} compact />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {!!p.items.length && (
                 <ul className="space-y-1.5 px-4 py-3">
                   {p.items.map((i) => (
                     <li key={i.id} className="flex items-start gap-2 text-[13px]">
@@ -314,11 +401,14 @@ function Everyone({ day }: { day: string }) {
                     </li>
                   ))}
                 </ul>
+                )}
               </Card>
             );
           })}
         </div>
       )}
+
+      <AssignTaskSheet open={!!assignTo} onClose={() => setAssignTo(null)} assigneeId={assignTo ?? undefined} />
 
       {!!without.length && (
         <Card className="px-4 py-3">
